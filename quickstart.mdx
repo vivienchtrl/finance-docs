@@ -1,47 +1,164 @@
 ---
 title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+description: "Make your first REST requests to the Economic Knowledge Engine API and read a company profile, statements and filings."
+keywords:
+  - "API quickstart"
+  - "REST API curl"
+  - "financial statements API"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+This quickstart takes you from a health check to a company profile and its latest annual statements. The public base URL is being finalized. Replace `API_BASE_URL` with the URL published in the OpenAPI server entry when it is available.
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+```bash
+export API_BASE_URL="<your-api-base-url>"
+```
 
-## Prerequisites
+## 1. Check API health
 
-Before you begin, you must have:
+The health probe needs no authentication and is exempt from rate limiting.
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+```bash
+curl -s "$API_BASE_URL/api/health"
+```
 
-## Get started
+Expected response:
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+```json
+{
+  "status": "ok",
+  "ts": "2026-01-01T12:00:00.000Z"
+}
+```
 
-    ```bash inline
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+The timestamp value is illustrative. The `status` field is `ok` when the Worker is running.
 
-    ```bash inline
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+## 2. Search for a listed company
 
-    ```bash inline
-    your-cli start
-    ```
-  </Step>
-</Steps>
+Company search only returns listed companies with XBRL statements in a published country.
 
-<Check>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+```bash
+curl -s "$API_BASE_URL/api/companies?q=apple&limit=5"
+```
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Check>
+Successful list responses use a `data` array and pagination `meta`:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "kind": "listed",
+      "name": "Example Listed Company",
+      "slug": "example-listed-company",
+      "jurisdiction_iso2": "US",
+      "status": "active",
+      "legal": {
+        "legal_name": null,
+        "legal_form": null,
+        "domicile": null
+      },
+      "industry_slug": null,
+      "activity_description": null,
+      "is_listed": true,
+      "logo_url": null,
+      "identifiers": [
+        {
+          "scheme": "cik",
+          "value": "0000000000",
+          "market": null,
+          "status": null
+        }
+      ],
+      "profile": null
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 5,
+    "total": 1
+  }
+}
+```
+
+The values above are illustrative and show the response shape.
+
+You can also resolve one identifier directly with `scheme` and `value`. In that mode the `data` field is a single company object rather than an array. A merged company returns HTTP `308` with a `Location` header pointing to the canonical company URL.
+
+```bash
+curl -s "$API_BASE_URL/api/companies?scheme=cik&value=0000000000"
+```
+
+## 3. Read the company profile
+
+Use the canonical slug returned by search or the sitemap.
+
+```bash
+curl -s "$API_BASE_URL/api/companies/by-slug/example-listed-company"
+```
+
+The response is `{ "data": <company identity> }`.
+
+The versioned surface accepts the same slug directly under `/v1` and can bundle sections in one round trip:
+
+```bash
+curl -s "$API_BASE_URL/v1/companies/example-listed-company?include=statements,filings&years=2"
+```
+
+Without `include`, `/v1/companies/{slug}` returns the identity envelope. With `include`, it returns a compound response with `data.company` and optional `data.statements`, `data.ratios`, `data.equity`, `data.filings`, plus a per-section `errors` object.
+
+## 4. Read annual statement points
+
+Pass the company's numeric `entityId`. Anonymous requests receive only the latest annual year, without breakdown and without mapping rules.
+
+```bash
+curl -s "$API_BASE_URL/api/statements?entityId=1&frequency=annual&years=1&slugs=revenue,net_income"
+```
+
+Abbreviated response shape:
+
+```json
+{
+  "data": [
+    {
+      "slug": "revenue",
+      "statement": "pl",
+      "family": "monetary_flow",
+      "period_type": "duration",
+      "period_start": "2024-01-01",
+      "period_end": "2024-12-31",
+      "period_year": 2024,
+      "value": 1000,
+      "unit": "iso4217:USD",
+      "document_id": 10,
+      "doc_type": "10-K",
+      "breakdown": [],
+      "source": "xbrl"
+    }
+  ],
+  "rules": {}
+}
+```
+
+Values, dates and document identifiers are illustrative. The real payload carries observed periods, units and provenance.
+
+To unlock more years, quarterly data, breakdowns and mapping rules, send a Supabase Auth JWT or an API key. See [Authentication](/authentication) for the tier matrix.
+
+## 5. Continue by task
+
+<Columns cols={2}>
+  <Card title="Companies" icon="building" href="/guides/companies">
+    Search, identifiers, library, sitemap and listings.
+  </Card>
+
+  <Card title="Statements" icon="table" href="/guides/statements">
+    Points, concepts, frequency, sources and currency conversion.
+  </Card>
+
+  <Card title="Filings" icon="file-lines" href="/guides/filings">
+    Legal documents and provenance.
+  </Card>
+
+  <Card title="GraphQL" icon="graphql" href="/graphql/overview">
+    Use the read-only GraphQL pilot for nested reads.
+  </Card>
+</Columns>

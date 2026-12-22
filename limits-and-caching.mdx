@@ -1,0 +1,69 @@
+---
+title: "Rate limits and caching"
+description: "Understand per-tier request quotas, rate-limit headers, edge caching rules and how to read cache diagnostics."
+keywords:
+  - "API rate limit"
+  - "API caching"
+  - "Retry-After"
+  - "X-Cache"
+---
+
+## Rate limits
+
+The Worker applies a per-credential fixed window of 60 seconds before cache lookup and before data access. Counters are per isolate, so the effective quota is approximate across Cloudflare locations.
+
+| Tier | Default limit |
+| --- | --- |
+| `anon` | 300 requests per minute per IP |
+| `free` | 1,200 requests per minute per credential |
+| `api` | 6,000 requests per minute per credential |
+
+The limits can be overridden through the Worker environment variables `RATE_LIMIT_ANON_PER_MIN`, `RATE_LIMIT_FREE_PER_MIN` and `RATE_LIMIT_API_PER_MIN`.
+
+The following probes are exempt from rate limiting:
+
+- `GET /api/health`
+- `GET /api/status`
+- `GET /api/readiness`
+
+Every non-exempt response includes:
+
+```http
+X-RateLimit-Limit: 300
+X-RateLimit-Remaining: 299
+```
+
+When a quota is exhausted, the API returns HTTP `429` with `Retry-After` in seconds and the standard error envelope:
+
+```json
+{
+  "error": {
+    "code": "rate_limited",
+    "message": "quota dépassé, réessayez dans une minute"
+  }
+}
+```
+
+## Edge caching
+
+Cacheable GET responses use Cloudflare's application cache with a key built from the resolved tier and the canonical URL. Query parameters are sorted and `slugs` values are sorted, so `slugs=a,b` and `slugs=b,a` share one cache entry. Tier variants are isolated so anonymous and authenticated responses never leak into each other.
+
+Only `200` responses to `GET` requests are stored. Authenticated requests are cached as `private`; anonymous responses may be `public`. Every cached response sends `Vary: Authorization`, and diagnostics expose `X-Cache: HIT` or `X-Cache: MISS`.
+
+| Route family | Typical edge TTL | Notes |
+| --- | --- | --- |
+| `GET /api/companies/*` | 300 s for lists and library, 3,600 s for identity | Merged redirects are not cached |
+| `GET /api/statements/*` | 300 s | `concepts` and `rules` use 3,600 s |
+| `GET /api/fx/*` | 3,600 s | Reference rates change slowly |
+| `GET /api/axes`, `GET /api/filings`, `GET /api/knowledge/*`, `GET /api/ask/suggest` | Route-defined Cache-Control | No shared edge cache middleware |
+| `GET /v1/*` | 300 s | Includes `GET /v1/graphql` |
+| `POST /v1/graphql`, `POST /v1/batch`, `POST /api/ask` | Never cached | `Cache-Control: no-store` on GraphQL POST |
+
+Cache entries are best-effort and can be stale until their TTL expires. Do not use caching headers as a consistency guarantee for writes: all public data endpoints are read-only.
+
+## Handling limits and cache headers
+
+- Back off on `429` using `Retry-After`.
+- Read `X-Cache` to distinguish edge hits from upstream computations.
+- Send a stable credential per workload so rate-limit buckets and cache variants stay predictable.
+- Use conditional request logic on your side if you need fresh data after a documented TTL.

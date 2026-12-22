@@ -1,0 +1,109 @@
+---
+title: "Statements and financial facts"
+description: "Read annual and quarterly statement points, choose the observation or fact source, request currency conversion and include mapping rules."
+keywords:
+  - "financial statements API"
+  - "XBRL points"
+  - "income statement"
+  - "balance sheet"
+  - "cash flow"
+  - "mapping rules"
+---
+
+Statements are served from two read sources and share one contract:
+
+- `observations` (default): raw XBRL observations from `core.observation` with deterministic grouping in the edge layer.
+- `facts`: precomputed annual facts from `api.fact` with deduplication and USD conversion metadata.
+
+Both sources preserve the same response shape and monetary gating.
+
+## Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/statements` | Points for one `entityId`, any slug subset |
+| `GET /api/companies/{id}/bs` | Balance sheet points (fixed BS slugs) |
+| `GET /api/companies/{id}/pl` | Income statement points (fixed P&L slugs) |
+| `GET /api/companies/{id}/cf` | Cash flow points (fixed CF slugs) |
+| `GET /api/companies/{id}/eq` | Equity movement points (fixed EQ slugs) |
+| `GET /api/companies/{id}/ps` | Per-share points (fixed PS slugs) |
+| `GET /api/companies/{id}/count` | Count, share and workforce points |
+| `GET /v1/companies/{slug}/statements` | Nested slug version of `/api/statements` |
+| `GET /v1/companies/{slug}/bs` and the `pl`, `cf`, `eq`, `ps`, `count` variants | Nested slug versions of the fixed state routes |
+
+## Query parameters
+
+| Parameter | Default | Notes |
+| --- | --- | --- |
+| `entityId` | Required on flat `/api/statements*` routes | Injected automatically by nested `/api/companies/{id}` and `/v1/companies/{slug}` routes |
+| `frequency` | `annual` | `annual` or `quarterly`. `ttm` is rejected with `400` |
+| `slugs` | All 57 detailed slugs | Comma-separated subset. Unknown slugs return `400` |
+| `years` | `5` | Anchored on the latest public fiscal year |
+| `from`, `to` | None | Explicit fiscal-year bounds. Intersected with the public range 2007-2025 |
+| `currency` | Source currency | Three-letter display currency, normalized to uppercase |
+| `include` | None | `include=rules` adds mapping rules to the response |
+| `source` | `observations` | `observations` or `facts` |
+
+A company without filings for the requested frequency returns `{ "data": [] }`, not an error. A window outside the public range also yields an empty result.
+
+## Response shape
+
+```json
+{
+  "data": [
+    {
+      "slug": "revenue",
+      "statement": "pl",
+      "family": "monetary_flow",
+      "period_type": "duration",
+      "period_start": "2024-01-01",
+      "period_end": "2024-12-31",
+      "period_year": 2024,
+      "value": 1000,
+      "unit": "iso4217:USD",
+      "document_id": 10,
+      "doc_type": "10-K",
+      "breakdown": [
+        {
+          "document_id": 10,
+          "doc_type": "10-K",
+          "value": 1000,
+          "unit": "iso4217:USD",
+          "period_end": "2024-12-31",
+          "period_start": "2024-01-01"
+        }
+      ],
+      "source": "xbrl",
+      "method": null
+    }
+  ],
+  "rules": {}
+}
+```
+
+Values, dates and identifiers are illustrative. Key fields:
+
+- `period_start` is set for duration concepts and `null` for instant stock concepts.
+- `breakdown` is always present. Anonymous callers receive an empty array; higher tiers receive contributing documents with the winning document first.
+- `source` is `xbrl` for filed facts or `derived` for calculated lines. Derived lines may have `document_id: null` and a `method` describing the rule.
+- When `currency` is requested, converted points carry an `fx` object with `original_value`, `original_unit`, `rate`, `rate_date`, `basis`, `source` and optional `provider`. The top-level `meta` object reports `reported_currency`, `display_currency` and `mixed_currency`.
+
+## Concept catalogue and mapping rules
+
+- `GET /api/statements/concepts` returns the concept catalogue: `slug`, `label_en`, `statement`, `family`, `period_type`, `unit_code` and `is_aggregate`.
+- `GET /api/statements/rules?slugs=...` returns global mapping rules by slug. Anonymous callers receive `401 login_required`.
+- `include=rules` on the points endpoint embeds the same rules map for the requested slugs.
+
+## Frequency and gating
+
+| Tier | Annual | Quarterly | Breakdown | Rules |
+| --- | --- | --- | --- | --- |
+| `anon` | Latest 1 year | `401 login_required` | Empty | `401 login_required` |
+| `free` | Latest 2 years, or 10 years for teaser slugs | Within latest quota | Included | Included |
+| `api` | Up to 20 years, any public window | Allowed | Included | Included |
+
+Teaser slugs are `revenue`, `gross_profit`, `net_income` and `cashflow_operating`, annual only and without rules. See [Authentication and tiers](/authentication) for the full gating matrix.
+
+## Currency conversion
+
+When `currency` is set, the API loads FX series and converts each point with its period-appropriate rate. An unsupported currency returns `400`. Missing or unavailable rates return `502 upstream` with `fx_unavailable` rather than silently returning an unconverted amount.

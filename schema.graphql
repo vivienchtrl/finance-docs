@@ -1,0 +1,385 @@
+scalar Decimal
+scalar Date
+scalar DateTime
+
+enum Tier {
+  ANON
+  FREE
+  API
+}
+
+enum StatementFrequency {
+  ANNUAL
+  QUARTERLY
+}
+
+enum StatementSource {
+  OBSERVATIONS
+  FACTS
+}
+
+enum StatementKind {
+  BS
+  PL
+  CF
+  EQ
+  PS
+  COUNT
+}
+
+enum PeriodType {
+  DURATION
+  INSTANT
+}
+
+enum FilingCategory {
+  ANNUAL
+  QUARTERLY
+  EVENT
+}
+
+enum KnowledgeNodeKind {
+  ENTITY
+  CONCEPT
+  TOPIC
+  HIGHLIGHT
+}
+
+enum KnowledgeEdgeKind {
+  REPORTED
+  DISCLOSES
+  HAS_HIGHLIGHT
+  ABOUT
+}
+
+type Viewer {
+  tier: Tier!
+}
+
+type CompanyIdentifier {
+  scheme: String!
+  value: String!
+  market: String
+  status: String
+}
+
+type CompanyLegal {
+  legalName: String
+  legalForm: String
+  domicile: String
+}
+
+type FormerName {
+  name: String!
+  from: String
+  to: String
+}
+
+type CompanyProfile {
+  legalName: String
+  legalForm: String
+  domicile: String
+  stateOfIncorporation: String
+  entityType: String
+  fiscalYearEnd: String
+  ein: String
+  website: String
+  investorWebsite: String
+  foundedAt: String
+  employeesRange: String
+  employeesRangeYear: String
+  parentName: String
+  ultimateParentName: String
+  address: String
+  city: String
+  postalCode: String
+  region: String
+  department: String
+  country: String
+  sectorSource: String
+  sectorType: String
+  sectorCode: String
+  filerCategory: String
+  inseeStatus: String
+  formerNames: [FormerName!]!
+}
+
+type Company {
+  id: ID!
+  slug: String!
+  name: String!
+  kind: String!
+  jurisdictionIso2: String!
+  status: String!
+  legal: CompanyLegal!
+  industrySlug: String
+  activityDescription: String
+  isListed: Boolean
+  logoUrl: String
+  identifiers: [CompanyIdentifier!]!
+  profile: CompanyProfile
+  statements(
+    frequency: StatementFrequency
+    slugs: [String!]
+    years: Int
+    from: Int
+    to: Int
+    currency: String
+    source: StatementSource
+    includeRules: Boolean
+  ): StatementsResult
+  filings(
+    category: FilingCategory
+    regulator: String
+    types: [String!]
+    from: Int
+    to: Int
+    page: Int
+    limit: Int
+  ): FilingConnection
+  knowledge: KnowledgeGraph
+}
+
+type CompanyConnection {
+  items: [Company!]!
+  page: Int!
+  limit: Int!
+  total: Int!
+}
+
+type StatementFx {
+  originalValue: Decimal!
+  originalUnit: String!
+  rate: Decimal!
+  rateDate: Date!
+  basis: String!
+  source: String!
+  provider: String
+}
+
+type StatementDoc {
+  documentId: ID!
+  docType: String!
+  value: Decimal!
+  unit: String!
+  periodEnd: Date!
+  periodStart: Date
+  fx: StatementFx
+}
+
+type StatementPoint {
+  slug: String!
+  statement: StatementKind!
+  family: String!
+  periodType: PeriodType!
+  periodStart: Date
+  periodEnd: Date!
+  periodYear: Int!
+  value: Decimal!
+  unit: String!
+  documentId: ID
+  docType: String
+  source: String
+  method: String
+  fx: StatementFx
+  breakdown: [StatementDoc!]!
+}
+
+type MappingAxis {
+  axis: String!
+  member: String!
+}
+
+type MappingRule {
+  nativeCode: String!
+  standard: String!
+  axes: [MappingAxis!]!
+  status: String!
+  confidence: Float
+}
+
+type SlugRules {
+  slug: String!
+  rules: [MappingRule!]!
+}
+
+type StatementsResult {
+  points: [StatementPoint!]!
+  rules: [SlugRules!]!
+  reportedCurrency: String
+  displayCurrency: String
+  mixedCurrency: Boolean
+}
+
+type Filing {
+  id: ID!
+  docType: String!
+  title: String!
+  periodEnd: Date
+  publishedAt: DateTime
+  url: String
+}
+
+type FilingConnection {
+  items: [Filing!]!
+  page: Int!
+  limit: Int!
+  total: Int!
+}
+
+type FxRate {
+  base: String!
+  quote: String!
+  rate: Decimal!
+  rateDate: Date!
+  source: String!
+  provider: String
+  rateType: String!
+}
+
+type FxAverage {
+  base: String!
+  quote: String!
+  from: Date!
+  to: Date!
+  rate: Decimal!
+  observations: Int!
+  sources: [String!]!
+}
+
+type FxCurrency {
+  code: String!
+  num: String
+  name: String!
+  symbol: String
+  decimals: Int!
+  validFrom: Date
+  validTo: Date
+  usdRate: Decimal
+  usdRateDate: Date
+  usdSourceCode: String
+  usdPriority: Int
+}
+
+type KnowledgeNode {
+  id: ID!
+  kind: KnowledgeNodeKind!
+  label: String!
+  subtitle: String
+  family: String
+  value: Decimal
+  unit: String
+  periodYear: Int
+  count: Int
+  chars: Int
+  excerpt: String
+  documentId: ID
+}
+
+type KnowledgeEdge {
+  id: ID!
+  kind: KnowledgeEdgeKind!
+  source: ID!
+  target: ID!
+  label: String
+  count: Int
+  value: Decimal
+  unit: String
+  periodYear: Int
+  documentId: ID
+}
+
+type KnowledgeMetric {
+  conceptId: ID!
+  slug: String!
+  label: String!
+  family: String!
+  statement: String
+  periodYear: Int!
+  value: Decimal!
+  unit: String
+  observations: Int!
+  documentId: ID
+}
+
+type KnowledgeTopic {
+  conceptName: String!
+  label: String!
+  facts: Int!
+  chars: Int!
+  lastYear: Int
+  documents: Int!
+}
+
+type KnowledgeHighlight {
+  id: ID!
+  label: String!
+  conceptName: String!
+  chars: Int!
+  periodYear: Int
+  documentId: ID
+  documentTitle: String
+  documentUrl: String
+  excerpt: String!
+  text: String!
+  truncated: Boolean!
+  sectionKind: String
+  sectionKindLabel: String
+}
+
+type KnowledgeMeta {
+  nodeCount: Int!
+  edgeCount: Int!
+  truncated: Boolean!
+  generatedAt: DateTime!
+}
+
+type KnowledgeGraph {
+  focus: ID!
+  entity: KnowledgeNode!
+  nodes: [KnowledgeNode!]!
+  edges: [KnowledgeEdge!]!
+  metrics: [KnowledgeMetric!]!
+  topics: [KnowledgeTopic!]!
+  highlights: [KnowledgeHighlight!]!
+  meta: KnowledgeMeta!
+}
+
+type Query {
+  viewer: Viewer!
+  company(slug: String, id: ID): Company
+  companies(
+    q: String
+    scheme: String
+    value: String
+    market: String
+    jurisdiction: String
+    page: Int
+    limit: Int
+  ): CompanyConnection
+  statements(
+    entityId: ID!
+    frequency: StatementFrequency
+    slugs: [String!]
+    years: Int
+    from: Int
+    to: Int
+    currency: String
+    source: StatementSource
+    includeRules: Boolean
+  ): StatementsResult
+  filings(
+    entityId: ID!
+    category: FilingCategory
+    regulator: String
+    types: [String!]
+    from: Int
+    to: Int
+    page: Int
+    limit: Int
+  ): FilingConnection
+  fxRate(base: String, quote: String!, date: Date): FxRate
+  fxAverage(base: String, quote: String!, from: Date!, to: Date!): FxAverage
+  fxCurrencies: [FxCurrency!]
+  knowledge(entityId: ID!): KnowledgeGraph
+}

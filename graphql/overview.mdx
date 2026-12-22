@@ -1,0 +1,106 @@
+---
+title: "GraphQL overview"
+description: "Query companies, statements, filings, FX and knowledge graphs through the read-only /v1/graphql pilot with Decimal scalars and bounded limits."
+keywords:
+  - "GraphQL financial API"
+  - "read only GraphQL"
+  - "Decimal scalar"
+  - "query limits"
+---
+
+The GraphQL endpoint is an additive, read-only pilot mounted at `GET|POST /v1/graphql`. It shares the same domain contracts, rights and source views as REST. The full generated reference is in the **GraphQL API** tab.
+
+## Endpoint and request formats
+
+`POST /v1/graphql` accepts a JSON body:
+
+```json
+{
+  "query": "query Viewer { viewer { tier } }",
+  "variables": {},
+  "operationName": "Viewer"
+}
+```
+
+`GET /v1/graphql` accepts the same values as query parameters: `query`, `variables` (JSON string) and `operationName`. GET requests use the `/v1/*` edge cache; POST requests return `Cache-Control: no-store` and are never cached.
+
+Request batching (a JSON array of operations) is rejected with `bad_request`. Persisted queries are not enabled in the pilot; sending a persisted-query extension returns `persisted_query_not_found`.
+
+## Example query
+
+```graphql
+query CompanySnapshot($slug: String!) {
+  viewer { tier }
+  company(slug: $slug) {
+    id
+    name
+    slug
+    identifiers { scheme value market status }
+    statements(frequency: ANNUAL, years: 2, slugs: ["revenue", "net_income"]) {
+      points { slug periodEnd periodYear value unit documentId docType }
+      reportedCurrency
+    }
+    filings(limit: 5) {
+      items { id docType title periodEnd url }
+      total
+    }
+  }
+}
+```
+
+Variables:
+
+```json
+{
+  "slug": "example-company"
+}
+```
+
+Values are illustrative. Query fields are camelCase projections of the shared REST contracts.
+
+## Available root fields
+
+- `viewer { tier }`
+- `company(slug: String, id: ID)`
+- `companies(q, scheme, value, market, jurisdiction, page, limit)`
+- `statements(entityId, frequency, slugs, years, from, to, currency, source, includeRules)`
+- `filings(entityId, category, regulator, types, from, to, page, limit)`
+- `fxRate(base, quote, date)`
+- `fxAverage(base, quote, from, to)`
+- `fxCurrencies`
+- `knowledge(entityId)`
+
+`Company` also exposes nested `statements`, `filings` and `knowledge` fields. GraphQL delegates to the canonical REST sub-apps with the same gating and errors as REST. There is no second calculation engine.
+
+## Scalars and nullability
+
+- `Decimal` serializes as a string, for example `"110.5"`, to preserve precision. Never convert it to floating point.
+- `Date` uses `YYYY-MM-DD`; `DateTime` uses ISO 8601.
+- Roots are nullable so a field error can produce a partial `data` object with `errors`.
+- A missing business value is `null`, never `0`.
+- `login_required` and `payment_required` distinguish access limits from missing data.
+
+## Limits
+
+Default limits come from Worker environment variables:
+
+| Variable | Default | Effect |
+| --- | --- | --- |
+| `GRAPHQL_MAX_DEPTH` | `8` | Maximum query depth including fragments |
+| `GRAPHQL_MAX_COMPLEXITY` | `250` | Maximum expanded field count |
+| `GRAPHQL_MAX_ALIASES` | `50` | Maximum alias count |
+| `GRAPHQL_MAX_QUERY_BYTES` | `32768` | Maximum query byte size |
+| `GRAPHQL_MAX_VARIABLES_BYTES` | `16384` | Maximum serialized variables size |
+| `GRAPHQL_TIMEOUT_MS` | `5000` | Execution timeout |
+| `GRAPHQL_MAX_RESOLVER_CALLS` | `25` | Internal resolver call budget |
+| `GRAPHQL_INTROSPECTION` | `false` | Enables `__schema` and `__type` when explicitly set to `true` |
+
+Introspection is disabled by default in production. The pilot rejects mutations by schema validation because no mutation type exists.
+
+## Errors and partial responses
+
+Invalid requests return HTTP `400` with `{ "errors": [...] }`. Executions that return partial data use HTTP `200` with `data` and `errors`. Error codes and their meanings are listed in [Errors and status codes](/errors).
+
+## What is out of scope
+
+The pilot does not include mutations, subscriptions, `ask`, persisted queries, production introspection or a commercial SLO. Use REST for `POST /api/ask` and for writes performed by the ingestion pipeline.

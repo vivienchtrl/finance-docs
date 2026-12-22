@@ -1,37 +1,54 @@
-> **First-time setup**: Customize this file for your project. Prompt the user to customize this file for their project.
-> If you can run shell commands, run `mint instructions` before any Mintlify task. It prints current guidance for this CLI version. Check it before:
-> - building automations, CI, or scripts for these docs (Mintlify has built-in automations, Autopilot, and CI checks)
-> - changing who can read the docs, publishing, custom domains, or AI and agent features (MCP, llms.txt, skill.md, assistant)
->
-> If `mint` is not installed or says "Unknown command", run `npx mint@latest instructions`.
-> For broader Mintlify product knowledge, install the Mintlify skill: `npx skills add https://mintlify.com/docs`
-
 # Documentation project instructions
 
 ## About this project
 
-- This is a documentation site built on [Mintlify](https://mintlify.com)
-- Pages are MDX files with YAML frontmatter
-- Configuration lives in `docs.json`
-- Use the Mintlify MCP server, `https://mcp.mintlify.com`, to edit content and settings via MCP
-- Use the Mintlify docs MCP server, `https://www.mintlify.com/docs/mcp`, to query information about using Mintlify via MCP
+- This is the public API documentation site for the Economic Knowledge Engine, built on Mintlify.
+- Pages are English MDX files with YAML frontmatter in `docs.json` navigation.
+- Configuration lives in `docs.json`.
+- `openapi.json` and `schema.graphql` are generated from the source repository contracts. Never edit them by hand.
+- The source repository keeps contracts in `packages/shared/src/contracts/` and routes in `apps/edge/src/`.
 
 ## Terminology
 
-{/* Add product-specific terms and preferred usage */}
-{/* Example: Use "workspace" not "project", "member" not "user" */}
+- Use "company" for an entity with a published company profile.
+- Use "statement points" for financial statement rows.
+- Use "filing" for legal source documents.
+- Use "tier" for `anon`, `free` and `api` access levels.
+- Use "Decimal" for the GraphQL scalar that serializes amounts and ratios as strings.
+- Use "public window" for fiscal years 2007 through 2025.
 
 ## Style preferences
 
-{/* Add any project-specific style rules below */}
-
-- Use active voice and second person ("you")
-- Keep sentences concise — one idea per sentence
-- Use sentence case for headings
-- Bold for UI elements: Click **Settings**
-- Code formatting for file names, commands, paths, and code references
+- Write in English, active voice and second person ("you").
+- Keep sentences concise, one idea per sentence.
+- Use sentence case for headings.
+- Code formatting for file names, commands, paths, parameters and values.
+- Do not use em dashes or en dashes as punctuation.
+- Every page needs a unique `title` and `description`; add `keywords` on important guides.
 
 ## Content boundaries
 
-{/* Define what should and shouldn't be documented */}
-{/* Example: Don't document internal admin features */}
+- Document only public REST and GraphQL endpoints. Do not document internal database tables, credentials or deployment secrets.
+- Missing values are `null`, never `0` or an estimate.
+- Do not invent financial examples presented as real facts; label illustrative values when needed.
+- GraphQL is read-only: never document mutations or subscriptions.
+- Do not hardcode a public API base URL or docs domain until they are configured by the site owner.
+
+## Checks
+
+Run locally before pushing:
+
+```bash
+node scripts/check-docs.mjs
+mint validate
+mint broken-links --check-anchors --check-redirects --check-snippets
+mint a11y
+mint format
+```
+
+The generated files come from the source repository:
+
+```bash
+API_DOCS_DIR=../finance-docs pnpm api-docs:sync
+API_DOCS_DIR=../finance-docs pnpm api-docs:check
+```

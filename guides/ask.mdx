@@ -1,0 +1,103 @@
+---
+title: "Text-to-query (Ask)"
+description: "Ask a natural-language question, resolve a listed company deterministically and execute an allowlisted financial query with provenance."
+keywords:
+  - "text to query API"
+  - "natural language financial data"
+  - "QueryPlan"
+  - "allowlisted query"
+---
+
+`POST /api/ask` turns a natural-language question into a validated `QueryPlan` over an allowlisted set of `api.*` views. The model chooses a table, columns, filters and order. The edge layer executes only allowlisted operations and returns rows, provenance and the plan that produced them.
+
+## Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/ask` | Plan, resolve and execute a question |
+| `GET /api/ask/suggest?q=...` | Company typeahead candidates, up to 7 results |
+| `GET /api/ask/schema` | Allowlisted entities, tables and columns |
+| `GET /api/ask/plan?q=...` | Deterministic heuristic plan preview without AI |
+
+## Request body
+
+```json
+{
+  "query": "Apple revenue over the last 3 years",
+  "entityHint": "company",
+  "limit": 10,
+  "locale": "en",
+  "entityId": 1,
+  "slug": "example-company"
+}
+```
+
+Fields:
+
+- `query`: required, 1 to 500 characters
+- `entityHint`: optional `company`, `country`, `fund` or `sovereign`
+- `limit`: optional 1 to 50, defaults to 10
+- `locale`: `fr` or `en`, defaults to `fr`
+- `entityId` or `slug`: optional front-end pinning after a suggest choice
+
+`entityId` and `slug` pin the entity and avoid ambiguity. Resolution order is deterministic: pinned entity, formal identifier in the text, exact lookup, model mention or prefix search, then candidates. There is no silent fuzzy matching on financial facts.
+
+## Scope and allowlist
+
+Ask covers listed companies with XBRL statements and financial reports only. Market prices, funds and sovereign entities are out of scope. The registry exposes these tables:
+
+- `company_library_full`
+- `country_library`
+- `industry_library`
+- `entity`
+- `entity_identifier`
+- `fact`
+- `company_metrics`
+- `company_trailing`
+
+The API rejects a query plan outside the registry before execution. Comparisons and rankings use USD fields to avoid mixing currencies. `fact` defaults to annual consolidated facts unless the question is explicit.
+
+## Response
+
+The response envelope is fixed while the rows vary:
+
+```json
+{
+  "answer": "Example answer synthesized from the returned rows.",
+  "data": [],
+  "provenance": [],
+  "plan": {
+    "entity": "company",
+    "table": "fact",
+    "select": ["period_year", "slug", "value_num", "unit_code"],
+    "filters": [],
+    "dir": "asc",
+    "limit": 10
+  },
+  "resolution": {
+    "status": "exact",
+    "candidates": []
+  },
+  "meta": {
+    "model": "clef-flash",
+    "tier": "anon"
+  }
+}
+```
+
+- `resolution.status`: `pinned`, `exact`, `candidates` or `none`.
+- When resolution returns `candidates`, `data` contains candidate entities and the caller chooses one or retries with a pinned `entityId` or `slug`.
+- `provenance` lists the table, entity id, slug, period year and document id for each row when available.
+- `answer` is generated text. Use `data`, `plan` and `provenance` as the factual basis, and never treat the answer text as a substitute for missing rows.
+
+## Suggest and plan preview
+
+`GET /api/ask/suggest?q=ap` searches listed companies with statements and returns up to 7 candidates. Queries shorter than 2 characters return an empty list without a database call.
+
+`GET /api/ask/plan?q=...` runs only the deterministic heuristic planner. It returns `{ "data": QueryPlan }` without calling the AI model. An empty or whitespace-only query returns `400`.
+
+`GET /api/ask/schema` returns the entity-to-table map and allowed columns for building a UI or validating plans.
+
+## Availability notes
+
+Ask calls a single Workers AI model (`@cf/cloudflare/clef-flash`) when the AI binding is configured. The deterministic heuristic planner remains the fallback for development and tests. Ask is not part of the GraphQL pilot and is not in the v1 batch allowlist; call `POST /api/ask` directly.

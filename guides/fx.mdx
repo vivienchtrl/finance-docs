@@ -1,0 +1,71 @@
+---
+title: "Foreign exchange rates"
+description: "Read reference FX rates, period averages, raw series, pair analytics and the currency catalogue with derived cross rates."
+keywords:
+  - "FX API"
+  - "exchange rates"
+  - "currency conversion"
+  - "USD reference rates"
+---
+
+FX endpoints read reference rates stored in USD and derive cross pairs on the edge. The convention is always:
+
+```text
+1 unit of base = rate units of quote
+```
+
+## Endpoints
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/fx/currencies` | Currency catalogue and latest USD reference rates |
+| `GET /api/fx/rate` | Rate at a date or the latest rate on or before that date |
+| `GET /api/fx/average` | Weighted average over a period |
+| `GET /api/fx/series` | Raw series for audit and backfill checks |
+| `GET /api/fx/pair` | Enriched pair page with stats, monthly OHLC and 365-day history |
+
+These endpoints live on the flat `/api/fx` surface. GraphQL exposes `fxRate`, `fxAverage` and `fxCurrencies`.
+
+## Endpoint details
+
+### Rate
+
+`GET /api/fx/rate?base=USD&quote=EUR&date=2024-12-31`
+
+- `base` defaults to `USD`.
+- `quote` is required.
+- `date` is optional, in `YYYY-MM-DD` form; omitted means latest available rate.
+- `base=quote` returns rate `1` with source `identity`.
+- Missing rate data returns `404 not_found` with message `fx_unavailable`.
+
+### Average
+
+`GET /api/fx/average?base=USD&quote=EUR&from=2024-01-01&to=2024-12-31`
+
+`from` and `to` are required. The rate is weighted by the validity duration of each observation. The response includes `observations` (the number of rate observations used, not the number of days) and `sources` (sources actually encountered). `from > to` returns `400`.
+
+### Series
+
+`GET /api/fx/series?base=USD&quotes=EUR,GBP&from=2024-01-01&to=2024-12-31`
+
+`quotes` accepts a comma-separated list of up to 20 currencies. Each row includes `date`, `base`, `quote`, `rate`, `source`, `provider` and `rate_type`.
+
+### Pair
+
+`GET /api/fx/pair?base=USD&quote=EUR&from=2024-01-01&to=2024-12-31`
+
+`base` and `quote` are required; `from` and `to` default to the earliest available history and today. `base=quote` returns `400`. The response contains:
+
+- `current` and `previous` rate points
+- `stats`: `first_date`, `last_date`, `observations`, `min_rate`, `max_rate`, `average_rate`, `change_1d`, `change_1y`
+- `monthly`: monthly `open`, `high`, `low`, `close`, `average`, `observations`
+- `daily`: 365-day history of `date`, `rate`, `source`
+- `sources`: sources encountered in the series
+
+## Currencies
+
+`GET /api/fx/currencies` returns the catalogue with `code`, `num`, `name`, `symbol`, `decimals`, validity dates, and optional latest USD reference fields. Fields that are not resolved remain `null`.
+
+## Caching and missing data
+
+FX data changes slowly and is cached at the edge. Responses use `Cache-Control` and `Vary: Authorization` like other public reads. When a rate is unavailable, the API returns `404` or `502` with an explicit error code; it never invents a rate or substitutes zero.

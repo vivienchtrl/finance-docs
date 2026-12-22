@@ -1,0 +1,67 @@
+---
+title: "Errors and status codes"
+description: "Understand the REST error envelope, stable error codes, redirects and GraphQL partial error responses."
+keywords:
+  - "API errors"
+  - "error codes"
+  - "HTTP status"
+  - "GraphQL errors"
+---
+
+REST errors use a single JSON envelope:
+
+```json
+{
+  "error": {
+    "code": "bad_request",
+    "message": "Optional human-readable detail"
+  }
+}
+```
+
+`code` is stable and machine-readable. `message` is optional and may be omitted. Error responses never expose secrets, SQL, stack traces or internal credentials.
+
+## REST error codes
+
+| HTTP status | `error.code` | Meaning |
+| --- | --- | --- |
+| `400` | `bad_request` | Invalid query, path parameter, body, slug, axis, currency or window |
+| `401` | `login_required` | Authentication required, invalid credential, or a detail wall for anonymous callers |
+| `401` | `unauthorized` | Reserved authentication failure code in the shared enum |
+| `402` | `payment_required` | Requested historical window or detail exceeds the current tier |
+| `404` | `not_found` | Unknown company, concept, axis, FX pair or route |
+| `429` | `rate_limited` | Per-credential quota exceeded; inspect `Retry-After` |
+| `500` | `internal` | Unexpected error; no internal detail is returned |
+| `502` | `upstream` | Database, Supabase or upstream dependency is unavailable |
+
+Merged company routes return HTTP `308` with a `Location` header. Follow the redirect instead of treating it as an error.
+
+## Common 400 causes
+
+- Unknown statement slug, axis or filing type.
+- `frequency=ttm`, which is not calculated in v1.
+- `from > to` or a window with no overlap with the public range 2007-2025.
+- `base=quote` on `GET /api/fx/pair` or an unsupported display currency.
+- An unknown `include` value on the v1 compound endpoint.
+- `scope=company` without `companyId` on `GET /api/readiness`.
+
+## GraphQL errors
+
+GraphQL returns `{ data, errors? }`. A root or nullable field can be `null` while the rest of `data` remains available. Each error carries a stable `extensions.code`:
+
+| Code | Meaning |
+| --- | --- |
+| `validation_error` | Invalid GraphQL document, unknown field, or attempted mutation |
+| `depth_limit` | Query depth exceeds the configured limit |
+| `complexity_limit` | Expanded field count exceeds the configured limit |
+| `aliases_limit` | Too many aliases in one request |
+| `query_too_large` | Query document exceeds the byte limit |
+| `variables_too_large` | Serialized variables exceed the byte limit |
+| `introspection_disabled` | Introspection is disabled in the current environment |
+| `execution_timeout` | Execution exceeded the configured timeout |
+| `cost_limit` | Internal resolver call budget exceeded |
+| `persisted_query_not_found` | Persisted queries are not supported by the pilot |
+| `bad_request` | Malformed HTTP request or JSON body |
+| `login_required`, `payment_required`, `not_found`, `upstream`, `internal` | Domain errors propagated from the shared REST contracts |
+
+Invalid or refused GraphQL requests return HTTP `400` with `errors`. A GraphQL execution that produces partial data returns HTTP `200` with both `data` and `errors`.

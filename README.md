@@ -1,55 +1,57 @@
-# Mintlify Starter Kit
+# Economic Knowledge Engine API docs
 
-Use the starter kit to get your docs deployed and ready to customize.
+Mintlify documentation site for the Economic Knowledge Engine REST and GraphQL APIs.
 
-Click the green **Use this template** button at the top of this repo to copy the Mintlify starter kit. The starter kit contains examples with
+## Source of truth
 
-- Guide pages
-- Navigation
-- Customizations
-- API reference pages
-- Use of popular components
+The API code and contracts live in the source repository:
 
-**[Follow the full quickstart guide](https://starter.mintlify.com/quickstart)**
+- Routes: `apps/edge/src/`
+- Shared Zod contracts: `packages/shared/src/contracts/`
+- GraphQL SDL: `packages/shared/src/contracts/graphql/schema.ts`
 
-## AI-assisted writing
+This repository contains the published documentation, including generated artifacts:
 
-Set up your AI coding tool to work with Mintlify:
+- `openapi.json`: generated from the Hono route manifest and Zod contracts
+- `schema.graphql`: generated from `GRAPHQL_SCHEMA_SDL`
+
+Do not edit `openapi.json` or `schema.graphql` by hand. Regenerate them from the source repository:
 
 ```bash
-npx skills add https://mintlify.com/docs
+# From the source repository root
+API_DOCS_DIR=../finance-docs pnpm api-docs:sync
+API_DOCS_DIR=../finance-docs pnpm api-docs:check
 ```
 
-This command installs Mintlify's documentation skill for your configured AI tools like Claude Code, Cursor, Windsurf, and others. The skill includes component reference, writing standards, and workflow guidance.
+## Local development
 
-See the guides for [Claude Code](https://www.mintlify.com/docs/guides/claude-code), [Codex](https://www.mintlify.com/docs/guides/codex), [Cursor](https://www.mintlify.com/docs/guides/cursor), and [Devin Desktop](https://www.mintlify.com/docs/guides/devin-desktop) for tool-specific setup.
+Requires Node.js 22.20 or newer.
 
-## Development
-
-Install the [Mintlify CLI](https://www.npmjs.com/package/mint) to preview your documentation changes locally. To install, use the following command:
-
-```
+```bash
 npm i -g mint
-```
-
-Run the following command at the root of your documentation, where your `docs.json` is located:
-
-```
 mint dev
 ```
 
-View your local preview at `http://localhost:3000`.
+Preview runs at `http://localhost:3000`.
 
-## Publishing changes
+## Checks
 
-Install our GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app) to propagate changes from your repo to your deployment. Changes are deployed to production automatically after pushing to the default branch.
+```bash
+node scripts/check-docs.mjs
+mint validate
+mint broken-links --check-anchors --check-redirects --check-snippets
+mint a11y
+mint format
+```
 
-## Need help?
+CI runs the same checks on pushes and pull requests.
 
-### Troubleshooting
+## Publishing
 
-- If your dev environment isn't running: Run `mint update` to ensure you have the most recent version of the CLI.
-- If a page loads as a 404: Make sure you are running in a folder with a valid `docs.json`.
+The `main` branch is connected to the Mintlify deployment. Merging a pull request to `main` publishes automatically. Use the Mintlify Admin MCP server for editor flows and check deployment status after publishing.
 
-### Resources
-- [Mintlify documentation](https://mintlify.com/docs)
+## Configuration notes
+
+- The public API base URL is not configured yet. The OpenAPI server entry is a placeholder and the interactive playground stays hidden until the real URL is set.
+- No custom domain is configured yet. Add `seo.metatags.canonical` and submit `sitemap.xml` after attaching the final docs domain.
+- Site content is written in English.

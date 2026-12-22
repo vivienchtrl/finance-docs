@@ -1,0 +1,68 @@
+---
+title: "Filings"
+description: "List legal filings for a company by category, regulator and document type, with period, publication date and source URL."
+keywords:
+  - "SEC filings API"
+  - "10-K"
+  - "20-F"
+  - "10-Q"
+  - "8-K"
+  - "company documents"
+---
+
+Filings are the legal proof behind statement facts. The API resolves document categories through `ref.doc_type` instead of hardcoding form lists per regulator.
+
+## Endpoint
+
+- `GET /api/filings?entityId=...`
+- `GET /v1/companies/{slug}/filings`
+
+## Query parameters
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `entityId` | Required on `/api/filings` | Canonical company id |
+| `category` | `annual` | `annual`, `quarterly` or `event` |
+| `regulator` | Company regulators | Optional regulator code validated against the reference table |
+| `types` | All resolved types | Comma-separated document type codes, for example `10-K,20-F` |
+| `from`, `to` | Public window | Fiscal years, intersected with 2007-2025 |
+| `page` | `1` | 1-based page number |
+| `limit` | `20` | Page size, max 100 |
+
+Categories map to document categories as follows:
+
+- `annual` to annual reports (`10-K`, `20-F`, `40-F` and local equivalents)
+- `quarterly` to quarterly reports (`10-Q` and local equivalents)
+- `event` to current or event reports (`8-K` and local equivalents)
+
+A `types` value that is not valid for the company's regulators returns `400`. An unknown `regulator` also returns `400`. Results are sorted by `period_end` descending.
+
+## Response
+
+Filings use the shared paginated envelope:
+
+```json
+{
+  "data": [
+    {
+      "id": 10,
+      "doc_type": "10-K",
+      "title": "Annual report",
+      "period_end": "2024-12-31",
+      "published_at": "2025-02-01T00:00:00.000Z",
+      "url": "https://example.com/filing"
+    }
+  ],
+  "meta": {
+    "page": 1,
+    "limit": 20,
+    "total": 1
+  }
+}
+```
+
+Values are illustrative. `title`, `period_end`, `published_at` and `url` can be `null` when the source does not provide them. `doc_type` is a code from the reference document type table, not a free-form label.
+
+## Using filings as provenance
+
+Statement points and knowledge highlights reference documents by `document_id` and `doc_type`. Join those identifiers with the filings list or inspect `document_id` on statement breakdown rows to trace a value back to its source record. The source bytes remain immutable in storage even when a corrected version is published later.

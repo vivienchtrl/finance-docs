@@ -1,0 +1,72 @@
+---
+title: "Authentication and tiers"
+description: "Understand anonymous, free and API tiers, how to send a Supabase JWT or API key and which financial data each tier can read."
+keywords:
+  - "API authentication"
+  - "Supabase JWT"
+  - "API key"
+  - "tier gating"
+  - "entitlements"
+---
+
+The API resolves every request to one of three tiers. The tier controls monetary quotas, detail fields and gating errors.
+
+| Tier | Credential | How the API resolves it |
+| --- | --- | --- |
+| `anon` | None | Used when no credential is sent, or when a JWT is invalid or unverifiable |
+| `free` | Supabase Auth JWT in `Authorization: Bearer <jwt>` | Verified against Supabase Auth; invalid tokens fail closed to `anon` |
+| `api` | `x-api-key: api_...` or `Authorization: Bearer api_...` | Recognized from the credential prefix |
+
+Use environment variables and never commit credentials or paste production tokens into shared notebooks.
+
+```bash
+# Free tier: Supabase Auth JWT
+curl -s "$API_BASE_URL/api/statements?entityId=1&years=2" \
+  -H "Authorization: Bearer $SUPABASE_JWT"
+```
+
+```bash
+# API tier: x-api-key or Bearer api_*
+curl -s "$API_BASE_URL/api/statements?entityId=1&years=10&frequency=quarterly" \
+  -H "x-api-key: $API_KEY"
+```
+
+## Monetary gating
+
+Financial statement routes apply monetary gating across flat `/api/*` and nested `/v1/*` routes. The public filing window is fiscal years 2007 through 2025.
+
+| Rule | `anon` | `free` | `api` |
+| --- | --- | --- | --- |
+| Latest annual year only | Yes | Yes | No restriction on latest window |
+| Latest window quota | 1 year | 2 years | Up to 20 years |
+| Quarterly frequency | `401 login_required` | Allowed within quota | Allowed |
+| Statement breakdown | Empty array | Populated | Populated |
+| Mapping rules (`include=rules`, `/api/statements/rules`) | `401 login_required` | Allowed | Allowed |
+| Teaser slugs for 10 latest annual years | `401 login_required` | Allowed | Allowed |
+| Non-latest historical windows | `401` or `402` | `402 payment_required` | Allowed within 20 years |
+
+Teaser slugs are `revenue`, `gross_profit`, `net_income` and `cashflow_operating`. They must be requested annually, without rules, as a non-empty slug list.
+
+The API enforces two additional anti-scrape rules for `anon` and `free`:
+
+- The requested window must end on the latest public fiscal year available for the company.
+- Older windows and longer spans return `402 payment_required` once they exceed the free quota.
+
+## Login walls outside monetary gating
+
+Some detail endpoints require any non-anonymous tier even when the monetary window fits:
+
+- `GET /api/statements/rules`
+- `GET /api/statements/segments`
+- `GET /api/statements/dimensions`
+- `GET /api/companies/{id}/segments` and the matching `/v1` route
+
+Anonymous calls to these endpoints return `401 login_required`.
+
+## GraphQL and tiers
+
+GraphQL uses the same tier resolution and the same gating as REST. Use the `viewer { tier }` query to inspect the resolved tier. A partial response can contain `data` and `errors` together, with `extensions.code` set to `login_required` or `payment_required` when a field crosses a tier boundary.
+
+## CORS and credentials
+
+The Worker restricts browser CORS to the configured front origin. Server-to-server clients are not affected by CORS. Do not send cookies: the API reads `Authorization` and `x-api-key` headers only.

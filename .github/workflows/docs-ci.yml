@@ -1,0 +1,34 @@
+name: Docs CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Static docs checks
+        run: node scripts/check-docs.mjs
+      - name: Install Mintlify CLI
+        run: npm i -g mint
+      - name: Validate docs
+        run: mint validate
+      - name: Check broken links
+        run: mint broken-links --check-anchors --check-redirects --check-snippets
+      - name: Accessibility checks
+        run: mint a11y
+      - name: Format check
+        run: |
+          mint format
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "MDX files are not formatted. Run 'mint format' locally and commit the changes."
+            git diff --stat
+            exit 1
+          fi
