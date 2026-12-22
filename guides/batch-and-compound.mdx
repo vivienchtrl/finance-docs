@@ -1,0 +1,90 @@
+---
+title: "Batch and compound requests"
+description: "Bundle a company profile with related sections using include, or execute up to 10 canonical GET reads in one /v1/batch call."
+keywords:
+  - "API batch"
+  - "compound request"
+  - "company profile one call"
+  - "v1 batch"
+---
+
+The versioned `/v1` surface offers two ways to reduce round trips: compound company profiles and a batch endpoint.
+
+## Compound company profile
+
+```http
+GET /v1/companies/{slug}?include=statements,ratios,equity,filings&years=2&slugs=revenue,net_income
+```
+
+`{slug}` accepts a canonical slug or a numeric entity id. A merged company returns `308` with the canonical URL.
+
+Without `include`, the endpoint returns the identity envelope. With `include`, it returns HTTP `200` and this shape:
+
+```json
+{
+  "data": {
+    "company": {},
+    "statements": {},
+    "ratios": {},
+    "equity": {},
+    "filings": {}
+  },
+  "errors": {
+    "ratios": { "status": 402, "code": "payment_required" }
+  },
+  "meta": { "tier": "free" }
+}
+```
+
+Each requested section is gated independently. A section that fails due to login or payment walls is omitted from `data` and recorded in `errors` with its HTTP status and error code. The identity part must succeed; otherwise the endpoint returns the identity error status directly.
+
+Allowed `include` values are `statements`, `ratios`, `equity` and `filings`. An unknown value returns `400`. Compound query parameters:
+
+| Parameter | Default | Applies to |
+| --- | --- | --- |
+| `slugs` | All statement slugs | `statements` section |
+| `years` | `2` | All financial sections |
+| `from`, `to` | None | All financial sections |
+| `frequency` | `annual` | Statements and ratios |
+| `currency` | Source currency | Statements, equity and ratios where supported |
+| `filings_limit` | `10`, max 50 | `filings` section |
+
+## Batch reads
+
+```http
+POST /v1/batch
+Content-Type: application/json
+
+{
+  "requests": [
+    { "ref": "company", "path": "/api/companies/by-slug/example-company" },
+    { "ref": "revenue", "path": "/api/companies/1/pl?years=2" }
+  ]
+}
+```
+
+Rules:
+
+- `requests` must contain 1 to 10 items with `ref` (max 64 chars) and `path` (max 1,000 chars).
+- Only GET paths under `/api/companies`, `/api/statements`, `/api/filings`, `/api/fx` and `/api/knowledge` are allowed.
+- Probes, axes, ask and readiness are not allowed in a batch.
+- Authorization and API key headers are propagated to each internal read.
+- Batch responses are never cached.
+- Each item is returned in request order with its own `ref`, `status` and `body`:
+
+```json
+{
+  "data": [
+    { "ref": "company", "status": 200, "body": {} },
+    { "ref": "revenue", "status": 200, "body": {} }
+  ]
+}
+```
+
+An invalid item path returns an item with HTTP `400` and an error body, without failing the other items. An invalid top-level body returns `400` with the standard error envelope.
+
+## When to use which
+
+- Use a compound profile for one company and related sections in a UI or agent workflow.
+- Use `/v1/batch` for independent reads across multiple companies or endpoints.
+- Prefer GraphQL when you need to select specific nested fields across several families in one query.

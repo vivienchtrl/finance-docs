@@ -1,20 +1,60 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "Economic Knowledge Engine API"
+description: "Query traceable company identity, financial statements, filings, FX rates, knowledge graphs and allowlisted text-to-query data through REST and read-only GraphQL."
+keywords:
+  - "financial API"
+  - "company statements API"
+  - "XBRL API"
+  - "GraphQL financial data"
+  - "economic knowledge engine"
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+The Economic Knowledge Engine API exposes deterministic, traceable financial data for listed companies. Every published fact carries its entity, period, unit, source document and transformation rule, and missing or unknown values stay `null`.
 
-<Check>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Check>
+The API has two complementary surfaces:
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+- **REST** for stable resources, tables, batch reads and simple integrations. The existing `/api/*` routes remain the core surface. The versioned `/v1/*` routes add nested company paths, compound profiles and batch reads.
+- **GraphQL** at `GET|POST /v1/graphql` for targeted reads of companies, statements, filings, FX and knowledge graphs. The pilot is read-only and exposes no mutation.
+
+<Columns cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Make your first requests and read your first company profile.
+  </Card>
+
+  <Card title="Authentication" icon="key" href="/authentication">
+    Choose a tier, send a Supabase JWT or API key and understand gating.
+  </Card>
+
+  <Card title="Companies guide" icon="building" href="/guides/companies">
+    Resolve identities, search the library and handle merged entities.
+  </Card>
+
+  <Card title="GraphQL overview" icon="graphql" href="/graphql/overview">
+    Run read-only queries with exact Decimal scalars and bounded limits.
+  </Card>
+
+  <Card title="Agents overview" icon="sparkles" href="/agents/overview">
+    Discover llms.txt, the OpenAPI spec, skill.md and the docs MCP server.
+  </Card>
+
+  <Card title="Errors and limits" icon="triangle-exclamation" href="/errors">
+    Handle typed error envelopes, partial GraphQL responses and rate limits.
+  </Card>
+</Columns>
+
+## Data guarantees
+
+- **Financial honesty**: a missing value is `null`, never `0`, an empty string or an estimate.
+- **Provenance**: financial points keep their `document_id`, `doc_type`, unit, period and source rule when available.
+- **Exact types**: REST transports statement values as numeric JSON values. GraphQL exposes the `Decimal` scalar as a string to preserve precision.
+- **Deterministic queries**: text-to-query operations only select from allowlisted tables and columns. The model never generates SQL or financial amounts.
+
+## API surface at a glance
+
+| Surface | Path | Purpose |
+| --- | --- | --- |
+| Core REST | `/api/*` | Identity, statements, filings, FX, knowledge, axes, ask and probes |
+| Versioned REST | `/v1/*` | Nested company paths, compound profiles, batch reads |
+| GraphQL pilot | \`GET | POST /v1/graphql\` | Read-only queries over the same domain contracts |
+
+The REST reference lives in the **REST API** tab, generated from the same OpenAPI contract used by CI. The GraphQL reference lives in the **GraphQL API** tab, generated from the shared SDL schema.

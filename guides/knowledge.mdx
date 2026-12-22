@@ -1,0 +1,79 @@
+---
+title: "Knowledge graph"
+description: "Read a company knowledge graph of numeric concepts, XBRL text topics and grounded highlights with document provenance."
+keywords:
+  - "knowledge graph API"
+  - "XBRL text"
+  - "company concepts"
+  - "highlights"
+  - "provenance"
+---
+
+The knowledge graph is a read-only view of what was extracted for one company. It derives nodes from numeric concept metrics, aggregated text topics and grounded highlights. Documents are never graph nodes: they remain provenance on edges and highlights.
+
+## Endpoint
+
+`GET /api/knowledge/{entityId}`
+
+The path parameter is the canonical numeric entity id.
+
+## Response shape
+
+```json
+{
+  "data": {
+    "focus": "entity:1",
+    "entity": {
+      "id": "entity:1",
+      "kind": "entity",
+      "label": "Example Company",
+      "subtitle": "listed · US",
+      "family": null,
+      "value": null,
+      "unit": null,
+      "period_year": null,
+      "count": null,
+      "chars": null,
+      "excerpt": null,
+      "document_id": null
+    },
+    "nodes": [],
+    "edges": [],
+    "metrics": [],
+    "topics": [],
+    "highlights": [],
+    "meta": {
+      "node_count": 1,
+      "edge_count": 0,
+      "truncated": false,
+      "generated_at": "2026-01-01T00:00:00.000Z"
+    }
+  }
+}
+```
+
+Values and timestamps are illustrative.
+
+## What the payload contains
+
+- `entity`: root node for the company.
+- `nodes` and `edges`: graph topology. Node kinds are `entity`, `concept`, `topic`, `highlight`. Edge kinds are `reported`, `discloses`, `has_highlight` and `about`.
+- `metrics`: latest numeric concept values with `concept_id`, `slug`, `label`, `family`, `statement`, `period_year`, `value`, `unit`, `observations` and optional `document_id`.
+- `topics`: aggregated text topics with `concept_name`, `label`, `facts`, `chars`, `last_year` and `documents`.
+- `highlights`: grounded text excerpts with document title, URL, excerpt, truncated text, `truncated` flag, section kind and optional structured `extraction` block.
+
+## Caps and truncation
+
+The payload is intentionally capped for readability:
+
+- Up to 12 numeric metrics.
+- Up to 12 text topics.
+- Up to 24 highlight details.
+- Up to 6 highlight nodes in the graph view.
+- Highlight excerpts are limited to 800 characters and text to 4,000 characters; `truncated` is `true` when the source text is longer.
+
+`meta.truncated` reports that some content was cut. Missing or unresolved values stay `null`; they are not replaced by zeros or guessed labels.
+
+## GraphQL equivalent
+
+The GraphQL `knowledge(entityId: ID!)` query returns the same concepts with camelCase fields (`KnowledgeGraph`, `KnowledgeNode`, `KnowledgeEdge`, `KnowledgeMetric`, `KnowledgeTopic`, `KnowledgeHighlight`). `Decimal` values serialize as strings.

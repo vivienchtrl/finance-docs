@@ -1,0 +1,52 @@
+---
+title: "Versioning and compatibility"
+description: "Understand the /api core surface, the versioned /v1 surface, additive changes and the read-only GraphQL pilot policy."
+keywords:
+  - "API versioning"
+  - "deprecation"
+  - "GraphQL pilot"
+  - "backward compatibility"
+---
+
+## Surfaces and versions
+
+The Worker exposes two REST surfaces and one GraphQL endpoint:
+
+| Surface | Status | Use it for |
+| --- | --- | --- |
+| `/api/*` | Existing core REST surface | Probes, flat canonical resources, ask and internal-style reads |
+| `/v1/*` | Versioned external surface | Nested company routes, compound profiles, batch reads |
+| `/v1/graphql` | Read-only pilot | Nested reads across companies, statements, filings, FX and knowledge |
+
+`/v1` does not create a second business engine. It delegates to the same canonical handlers, domain rules, gating and cache policies as `/api/*`. Choose `/v1` for new integrations that need stable path versioning, readable nested URLs or one-round-trip composition.
+
+## Compatibility rules
+
+Additive changes are allowed within `v1`:
+
+- New optional fields, new endpoints, new optional query parameters and new enum values where documented.
+- New companies, countries or facts do not change the contract.
+
+Breaking changes require a new URL version and a deprecation window:
+
+- Removing or renaming a field or endpoint.
+- Changing a field type, meaning, unit or nullability.
+- Changing gating or error semantics in an incompatible way.
+
+The shared API contract is versioned in `packages/shared/src/contracts/` inside the source repository. REST and GraphQL share the same domain and metadata rules.
+
+## GraphQL pilot status
+
+The GraphQL endpoint is an additive, read-only pilot:
+
+- No `Mutation` type exists. Mutations and subscriptions are out of scope.
+- `ask` is not exposed through GraphQL.
+- Persisted queries are not supported. A persisted-query extension returns `persisted_query_not_found`.
+- Introspection is disabled by default in production. It can be enabled explicitly in non-production environments with `GRAPHQL_INTROSPECTION=true`.
+- Query depth, complexity, alias count, byte size, timeout, resolver call budget and batching are bounded before or during execution. See [GraphQL overview](/graphql/overview) for the defaults.
+
+While the pilot remains in this state, no commercial compatibility promise applies to GraphQL beyond additive `v1` evolution. The REST surface remains the foundation.
+
+## Public window and data freshness
+
+The public fiscal window is 2007 through 2025. New data becomes visible after ingestion, model recomputation and cache expiry. Cache TTLs are documented in [Rate limits and caching](/limits-and-caching).

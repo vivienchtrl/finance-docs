@@ -1,0 +1,96 @@
+---
+title: "Docs MCP server"
+description: "Connect AI tools to the documentation MCP server to search, read and cite the API docs, or use the admin MCP to edit docs content."
+keywords:
+  - "Mintlify MCP"
+  - "docs MCP"
+  - "Claude MCP"
+  - "Cursor MCP"
+  - "AI documentation search"
+---
+
+Mintlify hosts a public docs MCP server for this site at `/mcp` and exposes discovery metadata at `/.well-known/mcp`. The server exposes read-only tools:
+
+- Search across documentation pages, returning snippets with titles and links.
+- Query and read the docs filesystem, including batch reads.
+- Submit documentation feedback to the docs analytics dashboard.
+
+It does not provide access to the financial API data itself. Use the API REST or GraphQL endpoints for data queries.
+
+## Connect a client
+
+Set `DOCS_URL` to the published documentation origin, for example `https://docs.example.com`. The MCP endpoint is `https://docs.example.com/mcp`.
+
+<Tabs>
+  <Tab title="Claude">
+    1. Open **Connectors** in Claude settings.
+    2. Choose **Add custom connector**.
+    3. Name it `Economic Knowledge Engine API` and set the URL to `$DOCS_URL/mcp`.
+    4. Select the connector from the attachments menu in a conversation.
+  </Tab>
+  <Tab title="Claude Code">
+    ```bash
+    claude mcp add --transport http eke-api-docs "$DOCS_URL/mcp"
+    ```
+  </Tab>
+  <Tab title="Codex">
+    Add to `~/.codex/config.toml`:
+
+    ```toml
+    [mcp_servers.eke-api-docs]
+    url = "https://docs.example.com/mcp"
+    ```
+  </Tab>
+  <Tab title="Cursor">
+    Add to `.cursor/mcp.json` or the user MCP settings:
+
+    ```json
+    {
+      "mcpServers": {
+        "eke-api-docs": {
+          "url": "https://docs.example.com/mcp"
+        }
+      }
+    }
+    ```
+  </Tab>
+  <Tab title="VS Code">
+    Add to `.vscode/mcp.json`:
+
+    ```json
+    {
+      "servers": {
+        "eke-api-docs": {
+          "type": "http",
+          "url": "https://docs.example.com/mcp"
+        }
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+The contextual menu on every page also offers actions to copy the MCP server URL, install it with `npx add-mcp`, or connect directly to Cursor or VS Code.
+
+## Discovery endpoints
+
+| Endpoint | Contents |
+| --- | --- |
+| `GET /.well-known/mcp` and `/.well-known/mcp.json` | MCP server discovery document |
+| `GET /.well-known/mcp/server-card.json` | Server card including tool names and annotations |
+| `GET /llms.txt` and `/.well-known/llms.txt` | Page index |
+| `GET /llms-full.txt` | Full documentation text |
+| `GET /skill.md` | Agent skill summary |
+| `GET /.well-known/agent-skills/index.json` | Agent skills manifest with digests |
+| `GET /.well-known/agent-card.json` | A2A agent card |
+
+Rate limits apply to the docs MCP server, with a 5,000 requests per hour limit per user and 10,000 search and filesystem calls per hour per site. Back off on `429`.
+
+## Admin MCP versus docs MCP
+
+Do not confuse the two MCP servers:
+
+- **Docs MCP** (`$DOCS_URL/mcp`) lets your AI tools search and read this documentation.
+- **Mintlify Admin MCP** (`https://mcp.mintlify.com`) lets authorized maintainers read, edit, review and publish docs content through OAuth. It is not a public API data endpoint.
+
+The docs site is public. In-product search, llms files and Markdown exports stay available without authentication.

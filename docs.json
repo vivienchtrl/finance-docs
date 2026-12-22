@@ -2,72 +2,136 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "version": 2,
-  "name": "Mintlify Starter Kit",
+  "name": "Economic Knowledge Engine API",
+  "description": "REST and read-only GraphQL documentation for traceable company identity, financial statements, filings, FX rates, knowledge graphs and allowlisted text-to-query operations.",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#115E59",
+    "light": "#14B8A6",
+    "dark": "#0D9488"
   },
   "favicon": "/favicon.svg",
   "navigation": {
-    "pages": [
+    "tabs": [
       {
-        "group": "Getting Started",
-        "pages": [
-          "index",
-          "quickstart"
+        "tab": "Documentation",
+        "icon": "book-open",
+        "groups": [
+          {
+            "group": "Get started",
+            "pages": [
+              "index",
+              "quickstart",
+              "authentication",
+              "errors",
+              "limits-and-caching",
+              "versioning"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/companies",
+              "guides/statements",
+              "guides/ratios-equity-segments",
+              "guides/filings",
+              "guides/fx",
+              "guides/knowledge",
+              "guides/ask",
+              "guides/batch-and-compound"
+            ]
+          },
+          {
+            "group": "GraphQL",
+            "pages": [
+              "graphql/overview"
+            ]
+          },
+          {
+            "group": "Agents",
+            "pages": [
+              "agents/overview",
+              "agents/docs-mcp"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "REST API",
+        "icon": "square-terminal",
+        "openapi": "openapi.json"
+      },
+      {
+        "tab": "GraphQL API",
+        "icon": "graphql",
+        "graphql": {
+          "source": "schema.graphql",
+          "directory": "api/graphql"
+        },
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "graphql/overview"
+            ]
+          }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:support@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://app.mintlify.com"
-    }
+    ]
   },
   "contextual": {
     "options": [
       "copy",
       "view",
+      "download-spec",
       "chatgpt",
       "claude",
       "perplexity",
       "mcp",
+      "add-mcp",
       "cursor",
       "vscode"
     ]
   },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
+  "api": {
+    "playground": {
+      "display": "none"
+    },
+    "examples": {
+      "languages": [
+        "bash",
+        "javascript",
+        "python"
+      ],
+      "defaults": "required",
+      "prefill": false,
+      "autogenerate": true
     }
+  },
+  "seo": {
+    "indexing": "navigable",
+    "metatags": {
+      "og:locale": "en_US",
+      "og:site_name": "Economic Knowledge Engine API",
+      "twitter:card": "summary_large_image"
+    },
+    "organization": {
+      "name": "Economic Knowledge Engine"
+    }
+  },
+  "metadata": {
+    "timestamp": true
+  },
+  "markdown": {
+    "schema": true,
+    "instructions": [
+      "Use API version v1 and cite the endpoint path in answers.",
+      "REST statement values are JSON numbers; GraphQL Decimal scalars serialize as strings. Never convert Decimal strings to floating point.",
+      "Missing or unknown values are null, never 0. Do not invent financial amounts, mappings, relationships or provenance.",
+      "login_required and payment_required mean access limits, not missing data.",
+      "Preserve provenance fields (document_id, doc_type, source, units, periods) whenever you summarize facts."
+    ]
+  },
+  "search": {
+    "prompt": "Search the API docs..."
   }
 }

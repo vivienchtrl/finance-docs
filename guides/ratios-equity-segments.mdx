@@ -1,0 +1,89 @@
+---
+title: "Ratios, equity, segments and dimensions"
+description: "Use derived ratios, normalized equity buckets, segment breakdowns, generic dimension ventilation and the axis catalogue."
+keywords:
+  - "financial ratios API"
+  - "equity composition"
+  - "segment breakdown"
+  - "XBRL dimensions"
+  - "axis members"
+---
+
+## Ratios
+
+Ratios are computed server-side from statement points. They never embed market prices, and a ratio that cannot be calculated is returned as `null`, never zero.
+
+Endpoints:
+
+- `GET /api/statements/ratios?entityId=...`
+- `GET /api/companies/{id}/ratios`
+- `GET /v1/companies/{slug}/ratios`
+
+Query parameters are `frequency` (`annual` or `quarterly`), `years`, `from` and `to`. The response is `{ "data": [StatementRatio] }` with `slug`, `period_end`, `period_year`, `value` and `unit` (`%` or `x`).
+
+Available ratio slugs:
+
+- Profitability: `gross_margin`, `operating_margin`, `net_margin`, `cash_margin`
+- Returns: `roe`, `roa`
+- Liquidity and leverage: `current_ratio`, `debt_to_equity`, `equity_multiplier`, `debt_ratio`, `equity_ratio`
+- Efficiency: `asset_turnover`, `cash_conversion`, `payout_ratio`
+- Annual growth: `revenue_growth`, `net_income_growth`, `eps_growth`, `equity_growth`
+
+Quarterly ratios use discrete-quarter figures for margins and point-in-time balance-sheet values; year-to-date cumulative duplicates are excluded.
+
+## Equity composition
+
+Endpoints:
+
+- `GET /api/statements/equity?entityId=...`
+- `GET /api/companies/{id}/equity`
+- `GET /v1/companies/{slug}/equity`
+
+Equity is annual only. Each year contains normalized `components` (`key`, `label`, `value`, `natives`), a `total` and a `residual` equal to total minus the sum of components. Bucket keys are:
+
+- `issued_capital`
+- `share_premium`
+- `retained_earnings`
+- `aoci_reserves`
+- `treasury_shares`
+- `nci`
+- `other`
+
+The response may include `meta.reported_currency` and `meta.display_currency`. A company without component data returns `{ "data": [] }` instead of a guessed composition.
+
+## Segment breakdown
+
+Endpoints:
+
+- `GET /api/statements/segments?entityId=...&slugs=...&axis=...`
+- `GET /api/companies/{id}/segments`
+- `GET /v1/companies/{slug}/segments`
+
+Segments split one slug along one axis, using native dimension mappings first and the concept mapping fallback when needed. The request requires:
+
+- `slugs`: exactly one slug
+- `axis`: one of `by_revenue_source`, `by_expense_nature`, `by_liability_line`, `by_asset_line`, `by_maturity`, `debt_type`, `by_business_segment`
+- Optional `years`, `from`, `to`, `currency` and `include=natives`
+
+The endpoint is annual only. `frequency` values other than `annual` return `400`. Anonymous callers receive `401 login_required`; authenticated callers follow the monetary gating for the requested window.
+
+Each year in `data` contains `period_year`, `unit`, `total`, `residual` and `members`. Each member includes `key`, `label`, `value`, `share`, `natives`, and optional `origin` (`concept_mapping`, `native_mapped`, `native_dynamic`), `native_axis` and `native_member`. A non-zero `residual` is intentional and reports unmapped value instead of distributing it silently.
+
+## Generic dimension ventilation
+
+`GET /api/statements/dimensions` uses the same engine as segments but accepts any canonical axis code or a native axis qname in `ns:Axis` form. It returns `meta.axis_kind` (`canonical` or `native`), `meta.canonical_axis`, `meta.axis_role`, `meta.axis_additive`, `meta.tier` and currency metadata in addition to the year rows.
+
+The endpoint is annual only, accepts one slug per request and requires a non-anonymous tier.
+
+## Axis catalogue
+
+Use the catalogue to discover observed axes and members:
+
+- `GET /api/axes` supports `q`, `scope` (`standard` or `extension`), `mapped` (`mapped` or `unmapped`), `limit` up to 200 and `offset`.
+- `GET /api/axes/{qname}/members` lists native members for one `ns:Axis` qname, with canonical aliases, mapping status and volumes. `limit` can reach 500.
+
+These catalogue endpoints are read-only and do not compute financial totals.
+
+## Company extension taxonomies
+
+`GET /api/companies/{id}/taxonomies` returns the extension taxonomies observed in a company's documents, including namespace URI, prefix, document count, first and last period year, version, framework and source file.

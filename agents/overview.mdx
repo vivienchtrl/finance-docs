@@ -1,0 +1,63 @@
+---
+title: "Agent guide"
+description: "Read the Economic Knowledge Engine API through Markdown docs, llms.txt, skill.md, the OpenAPI spec, the docs MCP server or GraphQL."
+keywords:
+  - "AI agents"
+  - "llms.txt"
+  - "OpenAPI agent"
+  - "MCP docs"
+  - "AI API documentation"
+---
+
+This documentation is designed for both people and AI agents. Every page is available as Markdown, and the site publishes discovery files that point agents to the API reference and usage rules.
+
+## Discovery files
+
+Mintlify hosts these resources on the documentation domain:
+
+| Resource | Path | Use |
+| --- | --- | --- |
+| Documentation index | `/llms.txt` and `/.well-known/llms.txt` | Page index with descriptions |
+| Full text | `/llms-full.txt` | Complete documentation in one file |
+| Agent capability summary | `/skill.md` | How to use the API, with rules and constraints |
+| Docs MCP server | `/mcp` | Search and read documentation tools over MCP |
+| MCP discovery | `/.well-known/mcp` | Public MCP server metadata |
+| API catalog | `/.well-known/api-catalog` | RFC 9727 catalog linked to the OpenAPI spec |
+| OpenAPI spec | `/openapi.json` | Machine-readable REST contract |
+| Agent card | `/.well-known/agent-card.json` | A2A discovery metadata and skills index |
+
+Markdown is served automatically when a page URL ends with `.md` or when the request sends `Accept: text/markdown`. Known AI user agents also receive Markdown at the regular HTML URL.
+
+## How to work with the API
+
+1. Read the REST reference from the OpenAPI spec or the generated REST API tab.
+2. Choose the right surface:
+   - REST `/api/*` or `/v1/*` for direct resource reads and batch calls.
+   - GraphQL `/v1/graphql` for one nested read across companies, statements, filings, FX or knowledge.
+   - `POST /api/ask` for allowlisted natural-language queries over listed companies.
+3. Send a credential when you need more than anonymous latest-year data. Use a server-side JWT or API key from environment variables, never a hardcoded secret.
+4. Preserve `null` and error semantics. If a value is missing, report it as missing instead of estimating it.
+5. Keep provenance fields (`document_id`, `doc_type`, periods, units, source) when citing or transforming data.
+
+## Rules encoded in the contract
+
+- Missing values are `null`, never `0` or an empty string.
+- Amounts and ratios must keep exact decimal precision. In GraphQL, `Decimal` is serialized as a string.
+- `login_required` and `payment_required` are access limits, not absence of data.
+- GraphQL is read-only: do not construct mutations.
+- Text-to-query plans are allowlisted. Do not invent SQL, tables or columns.
+- Statements and knowledge responses may be truncated by design; respect `meta.truncated` and status metadata.
+
+## Connect the docs MCP server
+
+The public docs MCP server exposes search, documentation filesystem reads and feedback submission. See [Docs MCP server](/agents/docs-mcp) for client setup, including Claude, Claude Code, Codex, Cursor and VS Code.
+
+## Install the skill
+
+Mintlify serves the custom `skill.md` at the documentation root. Users of supported coding agents can install it with the skills CLI:
+
+```bash
+npx skills add "$DOCS_URL"
+```
+
+Replace `DOCS_URL` with the published documentation origin once the custom domain is configured.

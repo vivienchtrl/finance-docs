@@ -1,0 +1,73 @@
+---
+title: "Companies and identifiers"
+description: "Resolve company identity by slug, numeric id, CIK, ISIN, LEI or ticker, search the listed company library and handle merged entities."
+keywords:
+  - "company API"
+  - "company identifiers"
+  - "ISIN"
+  - "CIK"
+  - "LEI"
+  - "ticker"
+  - "company search"
+---
+
+Company identity is anchored on `core.entity.id` and its canonical slug. Identifiers such as CIK, ISIN, LEI and tickers are read-only aliases stored in `core.entity_identifier`; a ticker or name alone never merges two entities.
+
+## Resolve and search
+
+### List or search companies
+
+`GET /api/companies` and `GET /v1/companies` accept:
+
+| Parameter | Description |
+| --- | --- |
+| `q` | Case-insensitive company name search |
+| `scheme` + `value` | Exact identifier lookup, for example `scheme=cik&value=0000320193` |
+| `market` | Optional two-letter ISO market for ticker aliases |
+| `jurisdiction` | ISO 3166-1 alpha-2 jurisdiction filter |
+| `page`, `limit` | Pagination, `limit` max 100 |
+
+When `scheme` and `value` are supplied, the endpoint resolves a single identity and returns `{ "data": <company> }`. Otherwise it returns a paginated list `{ "data": [<company>], "meta": { "page", "limit", "total" } }`. Only listed companies with XBRL statements in a published country are returned.
+
+A merged entity responds with HTTP `308` and a `Location` header. Follow the redirect until you reach a `200` response.
+
+```bash
+curl -s "$API_BASE_URL/api/companies?scheme=cik&value=0000320193"
+```
+
+### Get one company
+
+- `GET /api/companies/by-slug/{slug}` resolves a canonical slug.
+- `GET /api/companies/{id}` resolves a numeric `entity.id` and bridges legacy UUIDs with a `308`.
+- `GET /v1/companies/{slug}` accepts a canonical slug or numeric id and optionally composes sections with `include`.
+
+The identity object contains `id`, `kind`, `name`, `slug`, `jurisdiction_iso2`, `status`, `legal`, `industry_slug`, `activity_description`, `is_listed`, `logo_url`, `identifiers` and `profile`. Profile fields are nullable and come from observed metadata; a missing field stays `null`.
+
+```bash
+curl -s "$API_BASE_URL/api/companies/by-slug/example-company"
+```
+
+## Company library and sitemap
+
+The library powers the company directory and is backed by published matviews. Beta keeps companies with XBRL statements.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /api/companies/library` | Paginated library with identity, document counts, latest year and latest financial metrics |
+| `GET /api/companies/library/countries` | Country aggregates and coverage counts |
+| `GET /api/companies/library/industries` | Industry aggregates |
+| `GET /api/companies/library/stats` | Overall coverage, median net margin and latest fiscal year |
+| `GET /api/companies/sitemap?page=N` | Canonical slugs, 1,000 per page, with exact total |
+
+Library query parameters include `q`, `country`, `industry`, `has`, `page`, `limit`, `sort` (`annual`, `name`, `year`, `country`, `revenue`, `margin`, `growth`) and `dir` (`asc`, `desc`). The default sort direction is `asc` for textual columns and `desc` for numeric columns.
+
+The same routes exist under `/v1/companies/library` and `/v1/companies/sitemap`, with `/v1/companies/library/{countries|industries|stats}` as the subresource form.
+
+## Listings and taxonomies
+
+- `GET /api/companies/{id}/listings` returns the company's listing group: `group_key`, each `entity_id`, `name`, `slug`, `is_primary` and `tickers` (`value`, `market`).
+- `GET /api/companies/{id}/taxonomies` returns extension taxonomies observed in the company's documents (`taxonomy_id`, `namespace_uri`, `prefix`, document count, first and last period year, framework and source file).
+
+## Choosing an endpoint
+
+Use `/api/companies/by-slug/{slug}` or `/api/companies/{id}` for a single identity. Use `GET /api/companies` for search and identifier resolution. Use `GET /v1/companies/{slug}?include=...` when you need identity plus statements, ratios, equity or filings in one call. See [Batch and compound](/guides/batch-and-compound) for the compound section rules.
