@@ -44,7 +44,15 @@ mint a11y
 mint format
 ```
 
-CI runs the same checks on pushes and pull requests.
+CI runs the same checks on pushes and pull requests. After a deployment, run
+the live smoke test against the published URL:
+
+```bash
+node scripts/smoke-docs.mjs https://your-docs-domain
+```
+
+A scheduled GitHub Actions workflow also runs the smoke test weekly and on
+manual dispatch.
 
 ## Publishing
 

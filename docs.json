@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "version": 2,
-  "name": "Economic Knowledge Engine API",
+  "name": "Economic Knowledge Engine",
   "description": "REST and read-only GraphQL documentation for traceable company identity, financial statements, filings, FX rates, knowledge graphs and allowlisted text-to-query operations.",
   "colors": {
     "primary": "#115E59",
@@ -111,7 +111,7 @@
     "indexing": "navigable",
     "metatags": {
       "og:locale": "en_US",
-      "og:site_name": "Economic Knowledge Engine API",
+      "og:site_name": "Economic Knowledge Engine",
       "twitter:card": "summary_large_image"
     },
     "organization": {

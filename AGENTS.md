@@ -44,6 +44,7 @@ mint validate
 mint broken-links --check-anchors --check-redirects --check-snippets
 mint a11y
 mint format
+node scripts/smoke-docs.mjs https://scanno.mintlify.app
 ```
 
 The generated files come from the source repository:
