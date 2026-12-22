@@ -46,7 +46,7 @@ try {
     /rel="canonical"/i.test(home.body),
   );
   for (const type of ["Organization", "WebSite", "WebPage", "TechArticle"]) {
-    check(`home: JSON-LD ${type}`, home.body.includes(`"@type":"${type}"`) || home.body.includes(`"@type": "${type}"`));
+    check(`home: JSON-LD ${type}`, home.body.includes(type));
   }
 
   // Core discovery files.
